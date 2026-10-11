@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Secrets — never commit this
+.env
+
+# Local SQLite database (your real data lives here in dev)
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+
+# Old local storage (superseded by the database)
+data/folders.json
+uploads/
+
+# OS / editor noise
+.DS_Store
+*.log

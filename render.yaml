@@ -1,0 +1,14 @@
+# Render Blueprint — free plan + an external Postgres (e.g. Neon).
+# Deploy: push to GitHub, then "New > Blueprint" in Render and pick this repo.
+services:
+  - type: web
+    name: fanpage
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false

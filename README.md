@@ -1,0 +1,152 @@
+# Fanpage
+
+A calm little website for collecting YouTube performances, organized into
+"album" folders — one per singer or band. Visitors just browse; you add and
+edit everything through **admin mode**.
+
+Everything (folders, YouTube links, and cover images) is stored in a **SQL
+database**, so the site works on free hosting where the server's disk is wiped
+on every redeploy.
+
+- **Local dev:** SQLite, automatically created at `data/fanpage.db`.
+- **Production:** any Postgres (a free Neon database is perfect).
+
+---
+
+## Part 1 — Run and test locally
+
+Requires Python 3.10+.
+
+```bash
+# 1. Create an isolated environment
+python3 -m venv .venv
+
+# 2. Install dependencies
+.venv/bin/pip install -r requirements.txt
+
+# 3. Start the app (uses SQLite automatically)
+.venv/bin/python app.py
+```
+
+Open http://localhost:3000. The admin password is `default` (from `.env`).
+
+To test the flow:
+
+1. Click the **gear** (top-right) → **Admin mode** → enter `default`.
+2. **New folder** → give it a name and a cover image → **Create**.
+3. Open the folder → **Add video** → paste a YouTube link → **Add**.
+4. Refresh the browser — your data is still there. Stop the server
+   (Ctrl-C), start it again, refresh — still there. That proves the database
+   is doing its job.
+5. Gear → **Visitor** to leave admin mode and view it like a normal visitor.
+
+Local data lives in `data/fanpage.db`. Delete that file for a clean slate.
+
+> Want to test against Postgres locally before deploying? Set
+> `DATABASE_URL=postgresql://user:pass@localhost:5432/fanpage` in `.env` and
+> run `app.py` the same way. Everything else is identical.
+
+---
+
+## Part 2 — Deploy for free
+
+The free recipe is **Render** (runs the app) + **Neon** (stores the data).
+Both are free and, unlike most free tiers, keep your data.
+
+### Step 1 — Create a free Postgres database (Neon)
+
+1. Sign up at https://neon.tech (free, no card).
+2. Create a project. Copy the **connection string** — it looks like:
+   `postgresql://user:password@ep-xxx.region.aws.neon.tech/neondb?sslmode=require`
+3. Keep it handy; that's your `DATABASE_URL`.
+
+### Step 2 — Push this project to GitHub
+
+```bash
+git init
+git add .
+git commit -m "Fanpage"
+# create an empty repo on github.com, then:
+git remote add origin https://github.com/YOURNAME/fanpage.git
+git push -u origin main
+```
+
+`.env`, the local `data/*.db`, and the virtualenv are git-ignored, so no
+secrets are pushed.
+
+### Step 3 — Deploy on Render
+
+1. Sign up at https://render.com with your GitHub account.
+2. **New +** → **Blueprint** → pick the `fanpage` repo. Render reads
+   `render.yaml` and configures everything (free plan, `gunicorn app:app`).
+   (Or **New +** → **Web Service** and set Build = `pip install -r requirements.txt`,
+   Start = `gunicorn app:app`, Instance type = **Free**.)
+3. Add the **environment variables** Render asks for:
+   - `DATABASE_URL` = the Neon connection string from Step 1.
+   - `ADMIN_PASSWORD` = your own long random secret (do **not** leave it
+     `default`). Generate one with `openssl rand -base64 32`.
+4. Click **Deploy**. When it finishes you get a URL like
+   `https://fanpage.onrender.com`.
+
+### Step 4 — First login on your live site
+
+Open the URL → gear → **Admin mode** → enter the `ADMIN_PASSWORD` you set in
+Step 3. Add folders/images/videos — they're written to Neon and survive every
+future redeploy and restart.
+
+### Good to know about the free tier
+
+- Render's free web service **sleeps after 15 minutes** of no traffic, so the
+  first visit afterwards takes ~30–60s to wake. Later clicks are fast.
+- Neon's free database **persists** (it doesn't expire like Render's own free
+  Postgres, which is deleted after 30 days — that's why we use Neon).
+- HTTPS is automatic.
+- Keep the free DB sizes in mind: Neon's free tier is 0.5 GB. Images are
+  stored in the database, so upload reasonably sized covers.
+
+---
+
+## Where do I add things?
+
+You never edit files by hand. In the browser:
+
+- **Gear → Admin mode** → enter the password.
+- **New folder** (landing page) — name + cover image (upload a file or paste
+  an image URL). One folder per singer/band.
+- **Add video** (inside a folder) — paste any YouTube link (watch, `youtu.be`,
+  shorts, or embed) with an optional title.
+- **Edit / delete** buttons appear on each folder and video while admin mode
+  is on.
+
+Admin mode lasts only for the browser tab where you unlocked it.
+
+## The folder theme
+
+When a folder opens, the page theme (background, buttons, accents) is derived
+automatically from the **most prominent, eye-catching colour** in that folder's
+cover image, computed in the browser. You can also pin an exact colour when
+creating or editing a folder.
+
+## The admin password (a secret)
+
+The password is treated like an API key:
+
+- Locally it lives in `.env` (git-ignored).
+- In production it's set in the host's environment/secret panel (Render's
+  Environment tab).
+- It is never sent to visitors' browsers. Only a successful unlock plus the
+  password (sent as an `x-admin-key` request header) can change data, and it's
+  compared in constant time.
+- Always serve over HTTPS so the header is encrypted (Render does this
+  automatically).
+
+## Project layout
+
+```
+app.py            Flask app + database + API
+public/           the website (HTML/CSS/vanilla JS)
+data/             local SQLite database (dev only)
+requirements.txt  Python dependencies
+Procfile          start command (gunicorn app:app)
+render.yaml       Render blueprint for one-click deploy
+```
