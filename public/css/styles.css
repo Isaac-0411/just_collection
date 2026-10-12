@@ -363,6 +363,45 @@ body.themed .topbar {
   height: 100%;
   border: 0;
 }
+
+/* Fallback card for videos that can't be embedded (links out to YouTube) */
+.video-fallback { display: block; overflow: hidden; }
+.video-fallback img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.video-fallback:hover img { transform: scale(1.04); }
+.play-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  padding-left: 4px;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.video-fallback:hover .play-badge { background: var(--theme-accent, #e62117); transform: translate(-50%, -50%) scale(1.06); }
+.watch-hint {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 16px 10px 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #fff;
+  text-align: center;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+}
 .video-body {
   padding: 12px 14px;
   display: flex;
@@ -380,6 +419,16 @@ body.themed .topbar {
   -webkit-box-orient: vertical;
 }
 .video-title.muted { color: var(--theme-muted); font-weight: 400; font-style: italic; }
+.video-side { display: flex; align-items: center; gap: 6px; flex: none; }
+.video-watch {
+  width: 30px; height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--theme-line);
+  display: grid; place-items: center;
+  color: var(--theme-muted);
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.video-watch:hover { color: var(--theme-accent, #c00); border-color: var(--theme-accent, #c00); }
 .video-actions { display: flex; gap: 6px; flex: none; }
 .video-actions button {
   width: 30px; height: 30px;

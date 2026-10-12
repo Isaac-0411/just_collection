@@ -113,10 +113,18 @@ You never edit files by hand. In the browser:
 - **Gear → Admin mode** → enter the password.
 - **New folder** (landing page) — name + cover image (upload a file or paste
   an image URL). One folder per singer/band.
-- **Add video** (inside a folder) — paste any YouTube link (watch, `youtu.be`,
-  shorts, or embed) with an optional title.
+- **Add video** (inside a folder) — paste a **plain YouTube link** only
+  (e.g. `https://youtu.be/AbCdEfGh123`). Do **not** paste iframe code — the app
+  parses the link, fetches the video's real title automatically, and decides
+  whether it can be embedded.
 - **Edit / delete** buttons appear on each folder and video while admin mode
   is on.
+
+When a video's owner has disabled embedding (many official music videos do),
+YouTube won't play it in any embedded player — so instead of a dead black box
+the page shows the video's **thumbnail with a "Watch on YouTube" link**. The
+same is true on youtube.com itself; there's no workaround for disabled
+embedding, but a different upload of the same song usually works.
 
 Admin mode lasts only for the browser tab where you unlocked it.
 
@@ -143,10 +151,24 @@ The password is treated like an API key:
 ## Project layout
 
 ```
-app.py            Flask app + database + API
-public/           the website (HTML/CSS/vanilla JS)
-data/             local SQLite database (dev only)
-requirements.txt  Python dependencies
-Procfile          start command (gunicorn app:app)
-render.yaml       Render blueprint for one-click deploy
+app.py                entry point → `fanpage.create_app()` (gunicorn app:app)
+fanpage/
+  __init__.py         application factory + blueprint registration
+  config.py           settings from environment / .env
+  extensions.py       shared Flask extensions (SQLAlchemy)
+  models.py           Folder, Image, Video tables
+  security.py         admin password check (x-admin-key header)
+  youtube.py          link parsing + embeddability/title probing
+  images.py           cover-image intake (upload / URL → DB)
+  views.py            HTML shell + serving cover images from the DB
+  errors.py           JSON error handlers
+  api/
+    admin.py          /api/admin/verify
+    folders.py        /api/folders (create, list, edit, delete)
+    videos.py         /api/folders/<id>/videos (add, edit, delete)
+public/               the website (HTML/CSS/vanilla JS)
+data/                 local SQLite database (dev only)
+requirements.txt      Python dependencies
+Procfile              start command (gunicorn app:app)
+render.yaml           Render blueprint for one-click deploy
 ```

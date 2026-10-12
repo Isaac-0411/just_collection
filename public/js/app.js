@@ -16,6 +16,8 @@ const ICON = {
   trash: '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z"/></svg>',
   plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg>',
   back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12l4.6-4.6Z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>',
+  yt: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M14 3h7v7h-2V6.4l-7 7-1.4-1.4 7-7H14V3ZM5 5h6v2H7v10h10v-4h2v6H5V5Z"/></svg>',
 };
 
 let toastTimer;
@@ -222,21 +224,41 @@ function videoCard(folder, video) {
   const title = video.title
     ? `<span class="video-title">${esc(video.title)}</span>`
     : `<span class="video-title muted">Untitled video</span>`;
+  const watchUrl = `https://www.youtube.com/watch?v=${esc(video.youtubeId)}`;
   const actions = admin.on
     ? `<div class="video-actions">
          <button data-edit-video title="Edit">${ICON.edit}</button>
          <button data-del-video title="Remove">${ICON.trash}</button>
        </div>`
     : "";
+
+  // If YouTube forbids embedding this video, show a thumbnail that links out
+  // to YouTube instead of a dead black player.
+  const player = video.embeddable === false
+    ? `<a class="video-frame video-fallback" href="${watchUrl}" target="_blank" rel="noopener"
+          title="Open on YouTube">
+         <img src="https://i.ytimg.com/vi/${esc(video.youtubeId)}/hqdefault.jpg" alt="" loading="lazy" />
+         <span class="play-badge" aria-hidden="true">${ICON.play}</span>
+         <span class="watch-hint">Watch on YouTube</span>
+       </a>`
+    : `<div class="video-frame">
+         <iframe src="https://www.youtube.com/embed/${esc(video.youtubeId)}"
+                 title="${esc(video.title || "YouTube video")}"
+                 loading="lazy" allowfullscreen
+                 allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>
+       </div>`;
+
   return `
     <div class="video-card" data-id="${esc(video.id)}">
-      <div class="video-frame">
-        <iframe src="https://www.youtube-nocookie.com/embed/${esc(video.youtubeId)}"
-                title="${esc(video.title || "YouTube video")}"
-                loading="lazy" allowfullscreen
-                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+      ${player}
+      <div class="video-body">
+        ${title}
+        <div class="video-side">
+          <a class="video-watch" href="${watchUrl}" target="_blank" rel="noopener"
+             title="Watch on YouTube">${ICON.yt}</a>
+          ${actions}
+        </div>
       </div>
-      <div class="video-body">${title}${actions}</div>
     </div>`;
 }
 
