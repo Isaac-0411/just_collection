@@ -6,7 +6,7 @@ from flask import Blueprint, jsonify, request
 from ..extensions import db
 from ..models import Folder, Video
 from ..security import require_admin
-from ..youtube import fetch_metadata, parse_youtube_id
+from ..youtube import fetch_metadata, parse_embed_snippet, parse_youtube_id
 
 bp = Blueprint("videos", __name__)
 
@@ -26,18 +26,30 @@ def add_video(folder_id):
         return jsonify(error="Folder not found."), 404
 
     body = request.get_json(silent=True) or {}
-    youtube_id = parse_youtube_id(body.get("url"))
-    if not youtube_id:
-        return jsonify(error="That does not look like a YouTube link."), 400
+    iframe = (body.get("iframe") or "").strip()
+    embed = parse_embed_snippet(iframe) if iframe else None
 
-    embeddable, fetched_title = fetch_metadata(youtube_id)
-    title = (body.get("title") or "").strip()
+    if embed:
+        # The user pasted YouTube's own iframe — honour it exactly.
+        youtube_id, embed_url = embed[1], embed[0]
+        embeddable = True
+        _, fetched_title = fetch_metadata(youtube_id)
+    else:
+        if iframe:
+            return jsonify(error="That does not look like a YouTube embed."), 400
+        youtube_id = parse_youtube_id(body.get("url"))
+        if not youtube_id:
+            return jsonify(error="That does not look like a YouTube link."), 400
+        embed_url = None
+        embeddable, fetched_title = fetch_metadata(youtube_id)
 
+    title = (body.get("title") or "").strip() or fetched_title or ""
     video = Video(
         folder_id=folder.id,
-        title=title or fetched_title or "",
+        title=title,
         youtube_id=youtube_id,
-        embeddable=True if embeddable is None else embeddable,
+        embed_url=embed_url,
+        embeddable=embeddable,
     )
     db.session.add(video)
     db.session.commit()
@@ -54,17 +66,32 @@ def update_video(folder_id, video_id):
 
     if isinstance(body.get("title"), str):
         video.title = body["title"].strip()
-    if body.get("url") and str(body["url"]).strip():
-        youtube_id = parse_youtube_id(body["url"])
-        if not youtube_id:
-            return jsonify(error="Invalid YouTube link."), 400
-        video.youtube_id = youtube_id
 
-    # Always re-probe so a video that became (un)available updates on save.
-    embeddable, fetched_title = fetch_metadata(video.youtube_id)
-    video.embeddable = True if embeddable is None else embeddable
+    iframe = (body.get("iframe") or "").strip()
+    if iframe:
+        embed = parse_embed_snippet(iframe)
+        if not embed:
+            return jsonify(error="That does not look like a YouTube embed."), 400
+        video.youtube_id, video.embed_url = embed[1], embed[0]
+        video.embeddable = True
+    else:
+        url = (body.get("url") or "").strip()
+        if url:
+            youtube_id = parse_youtube_id(url)
+            if not youtube_id:
+                return jsonify(error="Invalid YouTube link."), 400
+            if video.youtube_id != youtube_id or video.embed_url:
+                video.embed_url = None
+                video.youtube_id = youtube_id
+                embeddable, fetched = fetch_metadata(youtube_id)
+                video.embeddable = True if embeddable is None else embeddable
+                if not video.title:
+                    video.title = fetched or ""
+
     if not video.title:
-        video.title = fetched_title or ""
+        _, fetched = fetch_metadata(video.youtube_id)
+        if fetched:
+            video.title = fetched
     db.session.commit()
     return jsonify(video=video.to_public())
 

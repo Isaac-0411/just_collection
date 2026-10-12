@@ -7,6 +7,42 @@ from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 
 YT_ID = re.compile(r"^[a-zA-Z0-9_-]{11}$")
+IFRAME_SRC = re.compile(r"<iframe[^>]+src=[\"']([^\"']+)[\"']", re.IGNORECASE)
+
+
+def parse_embed_snippet(value) -> tuple[str, str] | None:
+    """Extracts ``(src, video_id)`` from a YouTube <iframe> embed snippet.
+
+    Only YouTube's own embed hosts are accepted so the stored src can never be
+    made to point somewhere else. Returns None for anything else.
+    """
+    if not value:
+        return None
+    match = IFRAME_SRC.search(value)
+    if not match:
+        return None
+    src = match.group(1).strip()
+    try:
+        url = urlparse(src)
+    except ValueError:
+        return None
+    host = url.netloc.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if host not in {"youtube.com", "youtube-nocookie.com"}:
+        return None
+    parts = [p for p in url.path.split("/") if p]
+    if not parts or parts[0] != "embed" or len(parts) < 2:
+        return None
+    video_id = parts[1]
+    if not YT_ID.match(video_id):
+        return None
+    return src, video_id
+
+
+def video_id_from_embed_url(src: str) -> str | None:
+    parsed = parse_embed_snippet(f"<iframe src={src!r}></iframe>")
+    return parsed[1] if parsed else None
 
 
 def parse_youtube_id(value) -> str | None:

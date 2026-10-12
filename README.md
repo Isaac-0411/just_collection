@@ -113,18 +113,17 @@ You never edit files by hand. In the browser:
 - **Gear → Admin mode** → enter the password.
 - **New folder** (landing page) — name + cover image (upload a file or paste
   an image URL). One folder per singer/band.
-- **Add video** (inside a folder) — paste a **plain YouTube link** only
-  (e.g. `https://youtu.be/AbCdEfGh123`). Do **not** paste iframe code — the app
-  parses the link, fetches the video's real title automatically, and decides
-  whether it can be embedded.
+- **Add video** (inside a folder) — paste the **YouTube link**
+  (e.g. `https://youtu.be/AbCdEfGh123`) **or YouTube's own `<iframe>` embed
+  code** (Share → Embed → Copy) — either works. The app parses either input,
+  auto-fetches the video's real title, and embeds the player.
 - **Edit / delete** buttons appear on each folder and video while admin mode
   is on.
 
-When a video's owner has disabled embedding (many official music videos do),
-YouTube won't play it in any embedded player — so instead of a dead black box
-the page shows the video's **thumbnail with a "Watch on YouTube" link**. The
-same is true on youtube.com itself; there's no workaround for disabled
-embedding, but a different upload of the same song usually works.
+If the video's owner disabled embedding, YouTube refuses to play it in any
+iframed player on *any* website (it shows "Video unavailable" even on
+youtube.com) — there's no workaround, but a different upload of the same song
+usually works.
 
 Admin mode lasts only for the browser tab where you unlocked it.
 

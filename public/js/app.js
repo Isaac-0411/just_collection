@@ -234,6 +234,7 @@ function videoCard(folder, video) {
 
   // If YouTube forbids embedding this video, show a thumbnail that links out
   // to YouTube instead of a dead black player.
+  const embedSrc = video.embedUrl || `https://www.youtube.com/embed/${esc(video.youtubeId)}`;
   const player = video.embeddable === false
     ? `<a class="video-frame video-fallback" href="${watchUrl}" target="_blank" rel="noopener"
           title="Open on YouTube">
@@ -242,10 +243,10 @@ function videoCard(folder, video) {
          <span class="watch-hint">Watch on YouTube</span>
        </a>`
     : `<div class="video-frame">
-         <iframe src="https://www.youtube.com/embed/${esc(video.youtubeId)}"
+         <iframe src="${esc(embedSrc)}"
                  title="${esc(video.title || "YouTube video")}"
                  loading="lazy" allowfullscreen
-                 allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>
+                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>
        </div>`;
 
   return `
@@ -374,19 +375,29 @@ function folderForm(folder = null) {
 
 function videoForm(folder, video = null) {
   const editing = !!video;
+  const embedSrc = video?.embedUrl || (editing ? `https://www.youtube.com/embed/${video.youtubeId}` : "");
+  const currentEmbed = embedSrc
+    ? `<iframe width="560" height="315" src="${esc(embedSrc)}" title="YouTube video player"
+        frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`
+    : "";
   openModal(`
     <h2>${editing ? "Edit video" : "Add video"}</h2>
-    <p class="sub">Paste any YouTube link — watch, share, shorts, or embed.</p>
+    <p class="sub">Paste the YouTube link <strong>or</strong> the &lt;iframe&gt; embed code — either works.</p>
     <form id="video-form">
       <div class="field">
         <label for="v-url">YouTube link</label>
-        <input id="v-url" name="url" required placeholder="https://youtu.be/…"
+        <input id="v-url" name="url" placeholder="https://youtu.be/…"
                value="${esc(editing ? `https://youtu.be/${video.youtubeId}` : "")}" />
-        <div class="hint">e.g. https://www.youtube.com/watch?v=dQw4w9WgXcQ</div>
+        <div class="hint">Or paste the embed code below instead — you don't need both.</div>
+      </div>
+      <div class="field">
+        <label for="v-iframe">…or embed code from YouTube</label>
+        <textarea id="v-iframe" name="iframe" placeholder="&lt;iframe width=&quot;560&quot; height=&quot;315&quot; src=&quot;…&quot; …&gt;&lt;/iframe&gt;">${esc(currentEmbed)}</textarea>
       </div>
       <div class="field">
         <label for="v-title">Title <span style="font-weight:400">(optional)</span></label>
         <input id="v-title" name="title" placeholder="Song name" value="${esc(video?.title || "")}" />
+        <div class="hint">Leave blank to auto-fetch the video's title.</div>
       </div>
       <p class="error-text hidden" id="v-error"></p>
       <div class="modal-actions">
@@ -401,7 +412,11 @@ function videoForm(folder, video = null) {
         const form = e.target;
         const errEl = $("#v-error", root);
         errEl.classList.add("hidden");
-        const payload = { url: form.url.value.trim(), title: form.title.value.trim() };
+        const payload = {
+          url: form.url.value.trim(),
+          iframe: form.iframe.value.trim(),
+          title: form.title.value.trim(),
+        };
         const submit = form.querySelector('button[type="submit"]');
         submit.disabled = true;
         try {

@@ -70,6 +70,7 @@ class Video(db.Model):
     title = db.Column(db.Text, default="")
     youtube_id = db.Column(db.String(20), nullable=False)
     embeddable = db.Column(db.Boolean, default=True, nullable=False)
+    embed_url = db.Column(db.String(500))  # exact src YouTube gave when the user pasted an <iframe>
     added_at = db.Column(db.String(40), default=now_iso)
 
     folder = db.relationship("Folder", back_populates="videos")
@@ -80,6 +81,7 @@ class Video(db.Model):
             "title": self.title or "",
             "youtubeId": self.youtube_id,
             "embeddable": bool(self.embeddable),
+            "embedUrl": self.embed_url,
             "addedAt": self.added_at,
         }
 
@@ -88,16 +90,18 @@ def run_migrations() -> None:
     """Adds columns introduced after a database was first created.
 
     ``create_all`` only creates missing tables; it never alters existing ones,
-    so pre-existing local databases get the new ``embeddable`` column here.
+    so pre-existing local databases get new columns added here.
     """
     inspector = sa.inspect(db.engine)
     table_names = {name: name for name in inspector.get_table_names()}
     if "videos" not in table_names:
         return
     columns = {col["name"] for col in inspector.get_columns("videos")}
+    changes = []
     if "embeddable" not in columns:
-        # Existing rows are assumed embeddable; they can be fixed on edit.
-        db.session.execute(
-            sa.text("ALTER TABLE videos ADD COLUMN embeddable BOOLEAN NOT NULL DEFAULT 1")
-        )
+        changes.append("ALTER TABLE videos ADD COLUMN embeddable BOOLEAN NOT NULL DEFAULT 1")
+    if "embed_url" not in columns:
+        changes.append("ALTER TABLE videos ADD COLUMN embed_url VARCHAR(500)")
+    for statement in changes:
+        db.session.execute(sa.text(statement))
     db.session.commit()
