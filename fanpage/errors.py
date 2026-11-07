@@ -5,6 +5,13 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 
 def register_error_handlers(app):
+    @app.errorhandler(429)
+    def rate_limit_exceeded(_err):
+        response = jsonify(error="Too many requests. Please try again later.")
+        response.status_code = 429
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.errorhandler(RequestEntityTooLarge)
     def too_large(_err):
         return jsonify(error="Image is too large."), 400

@@ -38,6 +38,15 @@ class Config:
 
     MAX_CONTENT_LENGTH = MAX_IMAGE_BYTES
 
+    RATELIMIT_APPLICATION = os.environ.get("RATELIMIT_APPLICATION", "120 per minute")
+    RATELIMIT_ADMIN_VERIFY = os.environ.get("RATELIMIT_ADMIN_VERIFY", "5 per minute")
+    RATELIMIT_STORAGE_URI = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
+    RATELIMIT_HEADERS_ENABLED = True
+    RATELIMIT_HEADER_RETRY_AFTER_VALUE = "delta-seconds"
+
+    # Only trust forwarded client IPs when deployed behind a known proxy chain.
+    TRUSTED_PROXY_HOPS = int(os.environ.get("TRUSTED_PROXY_HOPS", "0"))
+
     @property
     def IS_SQLITE(self) -> bool:  # noqa: N802
         return self.SQLALCHEMY_DATABASE_URI.startswith("sqlite")

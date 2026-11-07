@@ -127,6 +127,38 @@ usually works.
 
 Admin mode lasts only for the browser tab where you unlocked it.
 
+## Health and rate limits
+
+`GET /health` runs a small database query and returns `{"status":"ok"}` with
+HTTP 200. If the database is unavailable it returns `{"status":"error"}` with
+HTTP 503, without exposing connection details. It requires no admin key, is
+never cached, and is configured as Render's health check in `render.yaml`.
+
+```bash
+curl -i http://localhost:3000/health
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+API requests share a limit of **120 requests per minute per client IP** across
+all API routes and HTTP methods. `POST /api/admin/verify` also allows only
+**5 attempts per minute per IP**, counting both successful and failed attempts.
+Exceeding either limit returns HTTP 429 with a JSON `error` and a `Retry-After`
+header in seconds. API responses include `X-RateLimit-*` headers. The HTML page,
+static files, cover images, and `/health` are exempt.
+
+Set `RATELIMIT_APPLICATION` and `RATELIMIT_ADMIN_VERIFY` in the environment or
+`.env` to change these limits (for example, `60 per minute`).
+`RATELIMIT_STORAGE_URI` defaults to `memory://`: counters are local to each
+process and reset on restart. For production with multiple workers or instances,
+set it to a shared `redis://` or `rediss://` URL; Redis support is included in
+the dependencies. These options use [Flask-Limiter's configuration](https://flask-limiter.readthedocs.io/en/stable/configuration.html).
+
+When hosting behind reverse proxies, set `TRUSTED_PROXY_HOPS` to the number of
+trusted proxies that append `X-Forwarded-For`, and ensure clients cannot bypass
+those proxies to access the app directly. For example, use `1` for one trusted
+reverse proxy. The default `0` uses the direct connection's IP and ignores
+forwarded IP headers. This follows [Werkzeug's proxy configuration](https://werkzeug.palletsprojects.com/en/stable/middleware/proxy_fix/).
+
 ## The folder theme
 
 When a folder opens, the page theme (background, buttons, accents) is derived
@@ -154,7 +186,8 @@ app.py                entry point → `fanpage.create_app()` (gunicorn app:app)
 fanpage/
   __init__.py         application factory + blueprint registration
   config.py           settings from environment / .env
-  extensions.py       shared Flask extensions (SQLAlchemy)
+  extensions.py       shared Flask extensions (SQLAlchemy + rate limiter)
+  health.py           /health database readiness check
   models.py           Folder, Image, Video tables
   security.py         admin password check (x-admin-key header)
   youtube.py          link parsing + embeddability/title probing
@@ -170,4 +203,5 @@ data/                 local SQLite database (dev only)
 requirements.txt      Python dependencies
 Procfile              start command (gunicorn app:app)
 render.yaml           Render blueprint for one-click deploy
+tests/                health and rate-limit integration tests (unittest)
 ```
