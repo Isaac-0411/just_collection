@@ -197,8 +197,6 @@ async function renderFolder(id) {
   app.innerHTML = `
     <div class="folder-view">
       <div class="folder-header">
-        ${folder.image ? `<img class="folder-header-img" src="${esc(folder.image)}" alt="" />` : ""}
-        <div class="folder-header-veil"></div>
         <div class="folder-header-inner">
           <span class="eyebrow"><span class="eyebrow-dot"></span>Album</span>
           <h1>${esc(folder.name)}</h1>
