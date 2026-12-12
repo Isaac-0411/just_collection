@@ -2,6 +2,7 @@
 whether the video allows embedding so the page can fall back gracefully."""
 
 from flask import Blueprint, jsonify, request
+from sqlalchemy import func
 
 from ..extensions import db
 from ..models import Folder, Video
@@ -16,6 +17,15 @@ def _folder_or_404(folder_id):
     if not folder:
         return None
     return folder
+
+
+def _next_position(folder_id: str) -> int:
+    current_max = (
+        db.session.query(func.max(Video.position))
+        .filter(Video.folder_id == folder_id)
+        .scalar()
+    )
+    return (current_max or 0) + 1
 
 
 @bp.post("")
@@ -50,10 +60,41 @@ def add_video(folder_id):
         youtube_id=youtube_id,
         embed_url=embed_url,
         embeddable=embeddable,
+        position=_next_position(folder.id),
     )
     db.session.add(video)
     db.session.commit()
     return jsonify(video=video.to_public()), 201
+
+
+@bp.patch("/order")
+@require_admin
+def reorder_videos(folder_id):
+    """Saves a new left-to-right/top-to-bottom order for a folder's videos."""
+    folder = _folder_or_404(folder_id)
+    if not folder:
+        return jsonify(error="Folder not found."), 404
+
+    body = request.get_json(silent=True) or {}
+    video_ids = body.get("videoIds")
+    if not isinstance(video_ids, list) or not all(
+        isinstance(video_id, str) for video_id in video_ids
+    ):
+        return jsonify(error="videoIds must be a list of video ids."), 400
+
+    videos = Video.query.filter_by(folder_id=folder.id).all()
+    by_id = {video.id: video for video in videos}
+    if len(video_ids) != len(by_id) or set(video_ids) != set(by_id):
+        return jsonify(
+            error="The new order must list every video in this album exactly once."
+        ), 400
+
+    for position, video_id in enumerate(video_ids):
+        by_id[video_id].position = position
+    db.session.commit()
+
+    ordered = sorted(videos, key=lambda video: video.position)
+    return jsonify(videos=[video.to_public() for video in ordered])
 
 
 @bp.patch("/<video_id>")

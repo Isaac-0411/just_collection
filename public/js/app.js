@@ -1,5 +1,6 @@
 import { api, admin } from "./api.js";
 import { paletteFromImage, paletteFromHex, applyTheme, clearTheme, loadImage } from "./color.js";
+import { openAutoplay } from "./player.js";
 
 /* ------------------------------- utilities ------------------------------- */
 
@@ -18,6 +19,7 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12l4.6-4.6Z"/></svg>',
   play: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5Z"/></svg>',
   yt: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M14 3h7v7h-2V6.4l-7 7-1.4-1.4 7-7H14V3ZM5 5h6v2H7v10h10v-4h2v6H5V5Z"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>',
 };
 
 let toastTimer;
@@ -60,6 +62,7 @@ function folderCard(folder) {
     ? `<img src="${esc(folder.image)}" alt="" loading="lazy" />`
     : `<div class="folder-thumb is-empty" style="width:100%;height:100%">&#127925;</div>`;
   const count = folder.videos.length;
+  const playable = folder.videos.some((video) => video.embeddable !== false);
   const adminBar = admin.on
     ? `<div class="card-admin">
          <button data-edit title="Edit folder">${ICON.edit}</button>
@@ -67,14 +70,18 @@ function folderCard(folder) {
        </div>`
     : "";
   return `
-    <a class="folder-card" href="#/folder/${esc(folder.id)}" data-id="${esc(folder.id)}">
+    <article class="folder-card" data-id="${esc(folder.id)}">
       ${adminBar}
-      <div class="folder-thumb">${img}</div>
-      <div class="folder-body">
-        <span class="folder-name">${esc(folder.name)}</span>
-        <span class="folder-count">${count} ${count === 1 ? "video" : "videos"}</span>
-      </div>
-    </a>`;
+      <a class="folder-card-link" href="#/folder/${esc(folder.id)}">
+        <div class="folder-thumb">${img}</div>
+        <div class="folder-body">
+          <span class="folder-name">${esc(folder.name)}</span>
+          <span class="folder-count">${count} ${count === 1 ? "video" : "videos"}</span>
+        </div>
+      </a>
+      ${playable ? `<button class="card-play" data-autoplay
+        title="Autoplay this album" aria-label="Autoplay ${esc(folder.name)}">${ICON.play}</button>` : ""}
+    </article>`;
 }
 
 async function renderLanding() {
@@ -105,7 +112,8 @@ async function renderLanding() {
 
   app.innerHTML = `
     <section class="hero">
-      <h1>Voices &amp; Bands</h1>
+      <span class="eyebrow"><span class="eyebrow-dot"></span>The collection</span>
+      <h1>Voices <span class="amp">&amp;</span> Bands</h1>
       <p>Pick an album to open its playlist of performances.</p>
     </section>
     ${grid}
@@ -116,6 +124,11 @@ async function renderLanding() {
   app.querySelectorAll(".folder-card").forEach((card) => {
     const id = card.dataset.id;
     const folder = folders.find((f) => f.id === id);
+    card.querySelector("[data-autoplay]")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openAutoplay(folder).catch((err) => toast(err.message, true));
+    });
     card.querySelector("[data-edit]")?.addEventListener("click", (e) => {
       e.preventDefault();
       folderForm(folder);
@@ -171,9 +184,7 @@ async function renderFolder(id) {
   }
 
   const adminActions = admin.on
-    ? `<div class="folder-meta" style="justify-content:flex-end">
-         <button class="btn btn-ghost" data-edit-folder>${ICON.edit} Edit album</button>
-       </div>`
+    ? `<button class="btn btn-ghost" data-edit-folder>${ICON.edit} Edit album</button>`
     : "";
 
   const videos = folder.videos.length
@@ -182,12 +193,14 @@ async function renderFolder(id) {
        <p>${admin.on ? "Use “Add video” to embed a YouTube link." : "Check back soon."}</p></div>`;
 
   const count = folder.videos.length;
+  const playable = folder.videos.some((video) => video.embeddable !== false);
   app.innerHTML = `
     <div class="folder-view">
       <div class="folder-header">
         ${folder.image ? `<img class="folder-header-img" src="${esc(folder.image)}" alt="" />` : ""}
         <div class="folder-header-veil"></div>
         <div class="folder-header-inner">
+          <span class="eyebrow"><span class="eyebrow-dot"></span>Album</span>
           <h1>${esc(folder.name)}</h1>
           ${folder.description ? `<p>${esc(folder.description)}</p>` : ""}
         </div>
@@ -195,14 +208,23 @@ async function renderFolder(id) {
       <div class="folder-meta">
         <a class="back-btn" href="#/">${ICON.back} All albums</a>
         <span class="count">${count} ${count === 1 ? "video" : "videos"}</span>
+        <div class="folder-meta-actions">
+          ${playable ? `<button class="btn btn-autoplay" data-autoplay>${ICON.play} Autoplay album</button>` : ""}
+          ${adminActions}
+        </div>
       </div>
-      ${adminActions}
+      ${admin.on && folder.videos.length > 1
+        ? `<p class="admin-hint">${ICON.grip} Drag videos by the grip to reorder them — the new order saves automatically.</p>`
+        : ""}
       ${videos}
       ${admin.on ? `<button id="fab" class="btn btn-primary fab">${ICON.plus} Add video</button>` : ""}
     </div>`;
 
   $("#fab")?.addEventListener("click", () => videoForm(folder));
   $("[data-edit-folder]")?.addEventListener("click", () => folderForm(folder));
+  $("[data-autoplay]")?.addEventListener("click", () => {
+    openAutoplay(folder).catch((err) => toast(err.message, true));
+  });
 
   app.querySelectorAll(".video-card").forEach((card) => {
     const video = folder.videos.find((v) => v.id === card.dataset.id);
@@ -218,6 +240,8 @@ async function renderFolder(id) {
       }
     });
   });
+
+  if (admin.on) enableVideoDrag(folder);
 }
 
 function videoCard(folder, video) {
@@ -249,10 +273,15 @@ function videoCard(folder, video) {
                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe>
        </div>`;
 
+  const handle = admin.on
+    ? `<span class="drag-handle" title="Drag to reorder" aria-hidden="true">${ICON.grip}</span>`
+    : "";
+
   return `
-    <div class="video-card" data-id="${esc(video.id)}">
+    <div class="video-card" data-id="${esc(video.id)}"${admin.on ? ' draggable="true"' : ""}>
       ${player}
       <div class="video-body">
+        ${handle}
         ${title}
         <div class="video-side">
           <a class="video-watch" href="${watchUrl}" target="_blank" rel="noopener"
@@ -261,6 +290,86 @@ function videoCard(folder, video) {
         </div>
       </div>
     </div>`;
+}
+
+/* --------------------------- drag-to-reorder ---------------------------- */
+
+function dragAfterElement(grid, x, y) {
+  const cards = [...grid.querySelectorAll(".video-card:not(.dragging)")];
+  if (!cards.length) return null;
+
+  let closest = null;
+  let closestDistance = Infinity;
+  for (const card of cards) {
+    const rect = card.getBoundingClientRect();
+    const distance = Math.hypot(
+      x - (rect.left + rect.width / 2),
+      y - (rect.top + rect.height / 2),
+    );
+    if (distance < closestDistance) {
+      closestDistance = distance;
+      closest = card;
+    }
+  }
+
+  const rect = closest.getBoundingClientRect();
+  const centerX = rect.left + rect.width / 2;
+  const centerY = rect.top + rect.height / 2;
+  const before = y < centerY - rect.height * 0.2
+    || (Math.abs(y - centerY) <= rect.height * 0.2 && x < centerX);
+  return before ? closest : closest.nextElementSibling;
+}
+
+function enableVideoDrag(folder) {
+  const grid = $(".video-grid");
+  if (!grid) return;
+
+  let dragged = null;
+  let startOrder = [];
+  const currentOrder = () => [...grid.querySelectorAll(".video-card")].map((c) => c.dataset.id);
+
+  grid.querySelectorAll(".video-card").forEach((card) => {
+    card.addEventListener("dragstart", (event) => {
+      dragged = card;
+      startOrder = currentOrder();
+      card.classList.add("dragging");
+      grid.classList.add("is-dragging");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", card.dataset.id);
+    });
+
+    card.addEventListener("dragend", () => {
+      card.classList.remove("dragging");
+      grid.classList.remove("is-dragging");
+      const moved = dragged;
+      dragged = null;
+      if (!moved) return;
+
+      const order = currentOrder();
+      if (order.join() === startOrder.join()) return;
+
+      api.reorderVideos(folder.id, order)
+        .then(() => toast("Video order saved"))
+        .catch((err) => {
+          handleAuthError(err) || toast(err.message, true);
+          renderFolder(folder.id);
+        });
+    });
+  });
+
+  grid.addEventListener("dragover", (event) => {
+    if (!dragged) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const after = dragAfterElement(grid, event.clientX, event.clientY);
+    if (!after) {
+      grid.appendChild(dragged);
+    } else if (after !== dragged && after !== dragged.nextElementSibling) {
+      grid.insertBefore(dragged, after);
+    }
+  });
+
+  grid.addEventListener("drop", (event) => event.preventDefault());
 }
 
 /* ------------------------------- forms ----------------------------------- */

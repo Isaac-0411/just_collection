@@ -1,8 +1,9 @@
 # Fanpage
 
 A calm little website for collecting YouTube performances, organized into
-"album" folders — one per singer or band. Visitors just browse; you add and
-edit everything through **admin mode**.
+"album" folders — one per singer or band. Visitors just browse and can
+autoplay a whole album; you add, edit, and arrange everything through
+**admin mode**.
 
 Everything (folders, YouTube links, and cover images) is stored in a **SQL
 database**, so the site works on free hosting where the server's disk is wiped
@@ -117,6 +118,13 @@ You never edit files by hand. In the browser:
   (e.g. `https://youtu.be/AbCdEfGh123`) **or YouTube's own `<iframe>` embed
   code** (Share → Embed → Copy) — either works. The app parses either input,
   auto-fetches the video's real title, and embeds the player.
+- **Autoplay** — press the round play button on an album card (or
+  **Autoplay album** inside a folder) to play every embeddable video in that
+  album from start to finish. Each video advances to the next automatically
+  when it ends.
+- **Reorder videos** — while admin mode is on, drag videos by the grip handle
+  to arrange them in any order. The new order is saved automatically and is
+  what visitors (and autoplay) use.
 - **Edit / delete** buttons appear on each folder and video while admin mode
   is on.
 
@@ -159,12 +167,13 @@ those proxies to access the app directly. For example, use `1` for one trusted
 reverse proxy. The default `0` uses the direct connection's IP and ignores
 forwarded IP headers. This follows [Werkzeug's proxy configuration](https://werkzeug.palletsprojects.com/en/stable/middleware/proxy_fix/).
 
-## The folder theme
+## The album theme
 
-When a folder opens, the page theme (background, buttons, accents) is derived
-automatically from the **most prominent, eye-catching colour** in that folder's
-cover image, computed in the browser. You can also pin an exact colour when
-creating or editing a folder.
+The site uses a dark, cinematic look. When a folder opens, the page theme
+(background glow, buttons, accents) is derived automatically from the **most
+prominent, eye-catching colour** in that folder's cover image, computed in the
+browser. You can also pin an exact colour when creating or editing a folder.
+The same accent carries into the autoplay player.
 
 ## The admin password (a secret)
 
@@ -197,11 +206,17 @@ fanpage/
   api/
     admin.py          /api/admin/verify
     folders.py        /api/folders (create, list, edit, delete)
-    videos.py         /api/folders/<id>/videos (add, edit, delete)
-public/               the website (HTML/CSS/vanilla JS)
+    videos.py         /api/folders/<id>/videos (add, edit, reorder, delete)
+public/
+  index.html          the app shell
+  css/styles.css      dark theme, responsive layout, autoplay player
+  js/app.js           screens, forms, admin mode + drag-to-reorder
+  js/player.js        album autoplay queue (YouTube IFrame Player API)
+  js/color.js         cover-image → page palette
+  js/api.js           fetch wrapper
 data/                 local SQLite database (dev only)
 requirements.txt      Python dependencies
 Procfile              start command (gunicorn app:app)
 render.yaml           Render blueprint for one-click deploy
-tests/                health and rate-limit integration tests (unittest)
+tests/                health, rate-limit, and video-order integration tests
 ```

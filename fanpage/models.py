@@ -32,7 +32,7 @@ class Folder(db.Model):
         "Video",
         back_populates="folder",
         cascade="all, delete-orphan",
-        order_by="Video.added_at",
+        order_by="(Video.position, Video.added_at)",
         lazy="selectin",
     )
 
@@ -71,6 +71,7 @@ class Video(db.Model):
     youtube_id = db.Column(db.String(20), nullable=False)
     embeddable = db.Column(db.Boolean, default=True, nullable=False)
     embed_url = db.Column(db.String(500))  # exact src YouTube gave when the user pasted an <iframe>
+    position = db.Column(db.Integer, nullable=False, default=0)
     added_at = db.Column(db.String(40), default=now_iso)
 
     folder = db.relationship("Folder", back_populates="videos")
@@ -82,6 +83,7 @@ class Video(db.Model):
             "youtubeId": self.youtube_id,
             "embeddable": bool(self.embeddable),
             "embedUrl": self.embed_url,
+            "position": self.position or 0,
             "addedAt": self.added_at,
         }
 
@@ -97,11 +99,30 @@ def run_migrations() -> None:
     if "videos" not in table_names:
         return
     columns = {col["name"] for col in inspector.get_columns("videos")}
+    added_position = "position" not in columns
     changes = []
     if "embeddable" not in columns:
         changes.append("ALTER TABLE videos ADD COLUMN embeddable BOOLEAN NOT NULL DEFAULT 1")
     if "embed_url" not in columns:
         changes.append("ALTER TABLE videos ADD COLUMN embed_url VARCHAR(500)")
+    if added_position:
+        changes.append(
+            "ALTER TABLE videos ADD COLUMN position INTEGER NOT NULL DEFAULT 0"
+        )
     for statement in changes:
         db.session.execute(sa.text(statement))
+    db.session.commit()
+    if added_position:
+        _backfill_video_positions()
+
+
+def _backfill_video_positions() -> None:
+    """Gives existing videos a stable 0..n-1 order per folder, oldest first."""
+    videos = db.session.execute(
+        sa.select(Video).order_by(Video.folder_id, Video.added_at)
+    ).scalars()
+    next_position: dict[str, int] = {}
+    for video in videos:
+        video.position = next_position.get(video.folder_id, 0)
+        next_position[video.folder_id] = video.position + 1
     db.session.commit()

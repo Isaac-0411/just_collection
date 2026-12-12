@@ -3,13 +3,15 @@
 // tainted and we can safely read pixel data.
 
 const FALLBACK = {
-  accent: "#7f9c87",
-  bg1: "#f6f4ee",
-  bg2: "#eef1ea",
-  surface: "#ffffff",
-  text: "#29332e",
-  muted: "#6d7a72",
-  line: "rgba(41, 51, 46, 0.12)",
+  accent: "#e8b264",
+  accent2: "#f4d7a1",
+  accentInk: "#221708",
+  bg1: "#0a0c10",
+  bg2: "#10141a",
+  surface: "#141820",
+  text: "#f4f0e6",
+  muted: "#98a0a4",
+  line: "rgba(244, 240, 230, 0.10)",
 };
 
 function rgbToHsl(r, g, b) {
@@ -35,6 +37,26 @@ function rgbToHsl(r, g, b) {
 const hsl = (h, s, l) => `hsl(${Math.round(((h % 1) + 1) % 1 * 360)} ${Math.round(s)}% ${Math.round(l)}%)`;
 const hsla = (h, s, l, a) => `hsla(${Math.round(((h % 1) + 1) % 1 * 360)} ${Math.round(s)}% ${Math.round(l)}% / ${a})`;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+// Every album page becomes a dark, cinematic canvas tinted by the cover's
+// dominant colour. The accent stays vivid so it glows against the deep
+// background, while backgrounds stay nearly neutral for readable text.
+function buildPalette(h, s, l) {
+  const accentS = clamp(s * 100, 56, 86);
+  const accentL = clamp(l * 100, 56, 68);
+
+  return {
+    accent: hsl(h, accentS, accentL),
+    accent2: hsl(h + 0.075, clamp(accentS - 8, 46, 78), clamp(accentL + 12, 64, 80)),
+    accentInk: accentL > 63 ? hsl(h, 45, 9) : "#ffffff",
+    bg1: hsl(h, clamp(accentS * 0.2, 9, 20), 6),
+    bg2: hsl(h, clamp(accentS * 0.24, 11, 24), 4),
+    surface: hsl(h, clamp(accentS * 0.14, 5, 14), 10),
+    text: hsl(h, 16, 94),
+    muted: hsl(h, 10, 64),
+    line: hsla(h, 28, 82, 0.14),
+  };
+}
 
 function pickDominant(pixels) {
   const buckets = new Map();
@@ -77,21 +99,7 @@ export function paletteFromImage(img) {
     const dom = pickDominant(data);
     if (!dom) return { ...FALLBACK };
 
-    const h = dom.h;
-    // Accent: keep the image's colour but make sure it is punchy and readable.
-    const accentS = clamp(dom.s * 100, 42, 82);
-    const accentL = clamp(dom.l * 100, 42, 60);
-
-    return {
-      accent: hsl(h, accentS, accentL),
-      accentInk: accentL > 62 ? hsl(h, 40, 14) : "#ffffff",
-      bg1: hsl(h, clamp(accentS * 0.32, 14, 30), 97),
-      bg2: hsl(h, clamp(accentS * 0.4, 18, 36), 92),
-      surface: hsl(h, clamp(accentS * 0.18, 6, 16), 99.3),
-      text: hsl(h, clamp(accentS * 0.32, 14, 26), 15),
-      muted: hsl(h, clamp(accentS * 0.24, 10, 22), 42),
-      line: hsla(h, clamp(accentS * 0.3, 14, 30), 30, 0.16),
-    };
+    return buildPalette(dom.h, dom.s, dom.l);
   } catch {
     return { ...FALLBACK };
   }
@@ -102,25 +110,15 @@ export function paletteFromHex(hex) {
   if (!m) return { ...FALLBACK };
   const n = parseInt(m[1], 16);
   const [h, s, l] = rgbToHsl((n >> 16) & 255, (n >> 8) & 255, n & 255);
-  const accentS = clamp(s * 100, 42, 82);
-  const accentL = clamp(l * 100, 42, 60);
-  return {
-    accent: hsl(h, accentS, accentL),
-    accentInk: accentL > 62 ? hsl(h, 40, 14) : "#ffffff",
-    bg1: hsl(h, clamp(accentS * 0.32, 14, 30), 97),
-    bg2: hsl(h, clamp(accentS * 0.4, 18, 36), 92),
-    surface: hsl(h, clamp(accentS * 0.18, 6, 16), 99.3),
-    text: hsl(h, clamp(accentS * 0.32, 14, 26), 15),
-    muted: hsl(h, clamp(accentS * 0.24, 10, 22), 42),
-    line: hsla(h, clamp(accentS * 0.3, 14, 30), 30, 0.16),
-  };
+  return buildPalette(h, s, l);
 }
 
 export function applyTheme(palette) {
   const p = palette || FALLBACK;
   const root = document.documentElement.style;
   root.setProperty("--theme-accent", p.accent);
-  root.setProperty("--theme-accent-ink", p.accentInk || "#ffffff");
+  root.setProperty("--theme-accent-2", p.accent2 || p.accent);
+  root.setProperty("--theme-accent-ink", p.accentInk || "#221708");
   root.setProperty("--theme-bg1", p.bg1);
   root.setProperty("--theme-bg2", p.bg2);
   root.setProperty("--theme-surface", p.surface);

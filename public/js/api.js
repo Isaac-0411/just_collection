@@ -73,6 +73,12 @@ export const api = {
       body: JSON.stringify(payload),
     }, true),
 
+  reorderVideos: (folderId, videoIds) =>
+    request(`/api/folders/${folderId}/videos/order`, {
+      method: "PATCH",
+      body: JSON.stringify({ videoIds }),
+    }, true).then((r) => r.videos),
+
   deleteVideo: (folderId, videoId) =>
     request(`/api/folders/${folderId}/videos/${videoId}`, { method: "DELETE" }, true),
 };
